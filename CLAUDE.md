@@ -83,6 +83,26 @@ by `ownerId` from the verified token, never trust an id from the body/query.
 - CORS is allow-listed to `CORS_ORIGIN` (the Vite dev origin) with credentials on, so the refresh
   cookie flows to the frontend.
 
+## Anti-patterns (do NOT do these)
+
+- ❌ Querying/updating/deleting an owner-owned row by id **without** the `ownerId` predicate.
+  That's a cross-tenant data leak. Always `and(eq(t.id, id), eq(t.ownerId, ownerId))`.
+- ❌ Trusting an id from the request body/query for authorization. Derive `ownerId` from the token.
+- ❌ DB access or business logic in a route handler, or HTTP concerns (`c`, status) in a service.
+- ❌ `c.json({ code: ... }, status)` for errors in services. Throw `httpError(...)` instead.
+- ❌ Persisting a raw refresh token, or skipping rotation on `/refresh`.
+- ❌ Editing `src/db/schema.ts` without running `npm run db:generate` for the migration.
+
+## Agents
+
+This repo ships convention-aware subagents in `.claude/agents/` (they travel with the template):
+- **scaffold-module** — create a new `src/modules/<domain>/` (schemas + service + routes),
+  mount it, add a migration + tests (including the owner-isolation canary).
+- **backend-reviewer** — review a diff against the rules above (security/ownership first) and run the gates.
+
+Invoke them by name (e.g. "use scaffold-module to add an invoices module"). Add new agents
+here when a multi-step task recurs.
+
 ## Commits
 
 **Commit/push only when the owner asks.** This is a template under active authoring — make and
